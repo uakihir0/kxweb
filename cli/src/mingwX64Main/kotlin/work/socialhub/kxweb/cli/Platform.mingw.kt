@@ -21,9 +21,14 @@ import kotlin.random.Random
 @OptIn(ExperimentalForeignApi::class)
 actual fun readSecretLine(prompt: String): String? {
     val handle = GetStdHandle(STD_INPUT_HANDLE)
-    val mode = memScoped { alloc<DWORDVar>() }
-    val isConsole = handle != null && GetConsoleMode(handle, mode.ptr) != 0
-    val originalMode = if (isConsole) mode.value else 0u
+    var originalMode = 0u
+    val isConsole = memScoped {
+        val mode = alloc<DWORDVar>()
+        if (handle == null) return@memScoped false
+        if (GetConsoleMode(handle, mode.ptr) == 0) return@memScoped false
+        originalMode = mode.value
+        true
+    }
     if (isConsole) {
         SetConsoleMode(handle, originalMode and ENABLE_ECHO_INPUT.toUInt().inv())
     }
