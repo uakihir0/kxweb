@@ -87,6 +87,78 @@ and trends. Search and conversation threads require a logged-in session — use
 `XWebFactory.instance(authToken, csrfToken)` with cookies from a browser session,
 or `XWebFactory.instanceOAuth(...)`.
 
+## Native CLI (`xweb`)
+
+A standalone native CLI is available for Linux x64, macOS ARM64, and Windows x64.
+The CLI version is managed separately from the library version in `cli/version.txt`;
+tagged `cli-v*` builds are published to [GitHub Releases](https://github.com/uakihir0/kxweb/releases)
+automatically (library releases use `v*` tags). Linux and macOS binaries are distributed as
+`.tar.gz` archives (`tar -xzf xweb-linux-x64.tar.gz` or `xweb-macos-arm64.tar.gz`; the included
+`xweb` file is executable), and Windows is distributed as `xweb-windows-x64.exe`. Binaries are also
+available from the artifacts of the **Build Native CLI** GitHub Actions workflow. Run
+`./gradlew :cli:printCliVersion` to print the CLI version. To build locally:
+
+```shell
+# macOS ARM64
+./gradlew :cli:linkReleaseExecutableMacosArm64
+# Linux x64
+./gradlew :cli:linkReleaseExecutableLinuxX64
+# Windows x64
+./gradlew :cli:linkReleaseExecutableMingwX64
+```
+
+The binary is generated under `cli/build/bin/<target>/releaseExecutable/`.
+
+### Login and authentication
+
+Run `xweb login` to start the interactive cookie input screen. Paste the full
+`Cookie` string from `x.com` (containing `auth_token` and `ct0`), or leave it blank
+to enter `auth_token` and `ct0` separately. Credentials are saved to
+`~/.config/xweb/credentials.json` (`%APPDATA%\xweb\credentials.json` on Windows) with
+user-only permissions on Unix. Use `xweb logout` to remove them and `xweb status` to
+check the active credentials.
+
+Credentials can also be provided through environment variables (these take precedence
+over the saved credentials file):
+
+- `XWEB_COOKIE` — full `x.com` cookie string containing `auth_token` and `ct0`
+- `XWEB_AUTH_TOKEN` and `XWEB_CSRF_TOKEN` (or `XWEB_CT0`) — cookie values separately
+- `XWEB_OAUTH_TOKEN` and `XWEB_OAUTH_SECRET` — OAuth1 credentials (JVM target only; OAuth1 signing is not supported on native builds, use cookie credentials)
+- `XWEB_GUEST=1` — force guest mode
+- `XWEB_CONFIG` — path to the credentials file
+- `XWEB_CLIENT_TRANSACTION_ID` — explicit `x-client-transaction-id` header value
+
+With no credentials the CLI falls back to read-only guest mode; pass `--guest` to force it.
+All API commands print normalized JSON (`--compact`, `--raw`, and `-o FILE` are supported).
+
+```shell
+xweb login
+xweb status
+xweb account
+
+xweb search tweets "Kotlin Multiplatform" --count 5 --type latest
+xweb search users "JetBrains"
+xweb tweet get 1234567890123456789
+xweb tweet thread 1234567890123456789
+xweb home timeline --count 10
+xweb user get uakihir0
+xweb user tweets 123456789
+xweb user followers 123456789
+xweb timeline likes 123456789
+xweb trend locations
+xweb trend list --woeid 1
+xweb explore news --tab trending
+xweb bookmark list
+xweb list timeline 1234567890
+
+# Non-interactive login examples
+XWEB_COOKIE='auth_token=...; ct0=...' xweb search tweets kotlin
+xweb login --cookie 'auth_token=...; ct0=...'
+xweb login --auth-token ... --csrf-token ...
+```
+
+Run `xweb --help` or `xweb <group> <command> --help` for the full command list.
+
 ### Important Notes
 
 - **API Stability**: As this library relies on unofficial/undocumented X (Twitter) APIs, breaking changes may occur without prior notice

@@ -85,6 +85,78 @@ Maven の設定例は以下の通りです。
 検索と会話スレッドはログイン済みセッションが必要で、ブラウザの Cookie を使う
 `XWebFactory.instance(authToken, csrfToken)` または `XWebFactory.instanceOAuth(...)` を利用してください。
 
+## ネイティブ CLI (`xweb`)
+
+Linux x64、macOS ARM64、Windows x64 向けのネイティブ CLI を提供しています。
+CLI のバージョンは本体ライブラリとは切り離して `cli/version.txt` で管理しています。
+`cli-v*` タグのビルドは自動で [GitHub Releases](https://github.com/uakihir0/kxweb/releases) に
+添付されます（ライブラリのリリースは従来どおり `v*` タグです）。
+Linux と macOS 向けバイナリは `.tar.gz` アーカイブで配布されます
+（`tar -xzf xweb-linux-x64.tar.gz` または `xweb-macos-arm64.tar.gz` で展開すると実行可能な
+`xweb` が取り出せます）。Windows 向けは `xweb-windows-x64.exe` です。
+GitHub Actions の **Build Native CLI** ワークフローの Artifacts からもダウンロードできます。
+CLI のバージョンは `./gradlew :cli:printCliVersion` で確認できます。
+ローカルでビルドする場合は以下を実行します。
+
+```shell
+# macOS ARM64
+./gradlew :cli:linkReleaseExecutableMacosArm64
+# Linux x64
+./gradlew :cli:linkReleaseExecutableLinuxX64
+# Windows x64
+./gradlew :cli:linkReleaseExecutableMingwX64
+```
+
+バイナリは `cli/build/bin/<target>/releaseExecutable/` に生成されます。
+
+### ログインと認証
+
+`xweb login` を実行するとクッキーの入力画面に入ります。`x.com` の `Cookie` 文字列
+（`auth_token` と `ct0` を含むもの）を貼り付けるか、空欄で `auth_token` と `ct0` を
+個別に入力してください。認証情報は `~/.config/xweb/credentials.json`
+（Windows では `%APPDATA%\xweb\credentials.json`）に保存され、Unix では本人のみ読み書き可能な
+権限に設定されます。削除は `xweb logout`、現在の認証状態の確認は `xweb status` で行えます。
+
+環境変数からも認証情報を受け取れます（保存済みの認証情報より優先されます）。
+
+- `XWEB_COOKIE` — `auth_token` と `ct0` を含む `x.com` の Cookie 文字列
+- `XWEB_AUTH_TOKEN` と `XWEB_CSRF_TOKEN`（または `XWEB_CT0`） — Cookie の値を個別に指定
+- `XWEB_OAUTH_TOKEN` と `XWEB_OAUTH_SECRET` — OAuth1 認証情報（JVM ターゲットのみ。ネイティブでは OAuth1 署名に未対応のため Cookie 認証を使用してください）
+- `XWEB_GUEST=1` — ゲストモードを強制
+- `XWEB_CONFIG` — 認証情報ファイルのパス
+- `XWEB_CLIENT_TRANSACTION_ID` — `x-client-transaction-id` ヘッダー値
+
+認証情報がない場合は読み取り専用のゲストモードにフォールバックします（`--guest` で強制可能）。
+各 API コマンドは正規化された JSON を出力します（`--compact`、`--raw`、`-o FILE` に対応）。
+
+```shell
+xweb login
+xweb status
+xweb account
+
+xweb search tweets "Kotlin Multiplatform" --count 5 --type latest
+xweb search users "JetBrains"
+xweb tweet get 1234567890123456789
+xweb tweet thread 1234567890123456789
+xweb home timeline --count 10
+xweb user get uakihir0
+xweb user tweets 123456789
+xweb user followers 123456789
+xweb timeline likes 123456789
+xweb trend locations
+xweb trend list --woeid 1
+xweb explore news --tab trending
+xweb bookmark list
+xweb list timeline 1234567890
+
+# 非対話でのログイン例
+XWEB_COOKIE='auth_token=...; ct0=...' xweb search tweets kotlin
+xweb login --cookie 'auth_token=...; ct0=...'
+xweb login --auth-token ... --csrf-token ...
+```
+
+コマンドの一覧は `xweb --help`、各コマンドの詳細は `xweb <group> <command> --help` で確認できます。
+
 ### 重要な注意事項
 
 - **API の安定性**: このライブラリは非公式/非公開の X (Twitter) API に依存しているため、予告なく破壊的な変更が発生する可能性があります

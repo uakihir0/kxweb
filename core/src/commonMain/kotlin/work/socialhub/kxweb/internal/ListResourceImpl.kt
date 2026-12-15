@@ -132,10 +132,15 @@ class ListResourceImpl(
 
         val root = fromJson<GraphQLListsRoot>(body)
         val instructions = root.data?.user?.result?.timeline?.timeline?.instructions ?: emptyList()
-        val result = TweetParser.parseTimelineInstructions(instructions)
+        val tweetResult = TweetParser.parseTimelineInstructions(instructions)
+        val listResult = TweetParser.parseListTimelineInstructions(instructions)
 
         return Response(
-            ListTimelineResponse(tweets = result.tweets, cursor = result.cursor),
+            ListTimelineResponse(
+                tweets = tweetResult.tweets,
+                cursor = listResult.cursor ?: tweetResult.cursor,
+                lists = listResult.lists,
+            ),
             body,
         )
     }

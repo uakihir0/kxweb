@@ -52,6 +52,8 @@ data class GraphQLListTweetsTimeline(
 @Serializable
 data class ListEntry(
     val id: String? = null,
+    @SerialName("id_str")
+    val idStr: String? = null,
     val name: String? = null,
     val description: String? = null,
     @SerialName("member_count")
