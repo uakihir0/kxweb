@@ -12,6 +12,7 @@ pluginManagement {
 rootProject.name = "kxweb"
 
 include("core")
+include("cli")
 
 // exclude "all" on Windows OS
 val osName = System.getProperty("os.name").lowercase(Locale.getDefault())

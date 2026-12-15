@@ -23,6 +23,9 @@ kotlin {
         }
     }
 
+    linuxX64()
+    mingwX64()
+
     if (HostManager.hostIsMac) {
         iosX64()
         iosArm64()

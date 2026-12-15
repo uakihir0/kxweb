@@ -1,11 +1,13 @@
 package work.socialhub.kxweb.entity.trend
 
+import kotlinx.serialization.Serializable
 import work.socialhub.kxweb.model.Trend
 import kotlin.js.JsExport
 
 /**
  * Response for [work.socialhub.kxweb.api.TrendResource.getTrends].
  */
+@Serializable
 @JsExport
 data class GetTrendsResponse(
     /** Trending topics for the requested location. */
