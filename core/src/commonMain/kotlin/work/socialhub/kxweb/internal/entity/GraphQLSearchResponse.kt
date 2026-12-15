@@ -89,6 +89,7 @@ data class ItemContent(
     val tweetResults: TweetResults? = null,
     @SerialName("user_results")
     val userResults: UserResults? = null,
+    val list: ListEntry? = null,
 )
 
 @Serializable

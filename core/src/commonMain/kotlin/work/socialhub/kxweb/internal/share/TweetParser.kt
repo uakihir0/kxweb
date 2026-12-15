@@ -1,11 +1,13 @@
 package work.socialhub.kxweb.internal.share
 
+import work.socialhub.kxweb.internal.entity.ListEntry
 import work.socialhub.kxweb.internal.entity.TweetResult
 import work.socialhub.kxweb.internal.entity.TimelineInstruction
 import work.socialhub.kxweb.internal.entity.UserResult
 import work.socialhub.kxweb.model.Article
 import work.socialhub.kxweb.model.Media
 import work.socialhub.kxweb.model.Tweet
+import work.socialhub.kxweb.model.TwitterList
 import work.socialhub.kxweb.model.User
 
 object TweetParser {
@@ -170,5 +172,49 @@ object TweetParser {
         }
 
         return UserTimelineParseResult(users, cursor)
+    }
+
+    data class ListTimelineParseResult(
+        val lists: List<TwitterList>,
+        val cursor: String? = null,
+    )
+
+    fun parseListTimelineInstructions(
+        instructions: List<TimelineInstruction>
+    ): ListTimelineParseResult {
+        val lists = mutableListOf<TwitterList>()
+        var cursor: String? = null
+
+        for (instruction in instructions) {
+            val entries = instruction.entries ?: continue
+
+            for (entry in entries) {
+                val content = entry.content ?: continue
+
+                if (content.cursorType == "Bottom") {
+                    cursor = content.value
+                    continue
+                }
+
+                content.itemContent?.list?.let { lists.add(parseListEntry(it)) }
+                content.items?.forEach { moduleItem ->
+                    moduleItem.item?.itemContent?.list?.let { lists.add(parseListEntry(it)) }
+                }
+            }
+        }
+
+        return ListTimelineParseResult(lists, cursor)
+    }
+
+    private fun parseListEntry(entry: ListEntry): TwitterList {
+        return TwitterList(
+            id = entry.idStr ?: entry.id,
+            name = entry.name,
+            description = entry.description,
+            memberCount = entry.memberCount,
+            subscriberCount = entry.subscriberCount,
+            isPrivate = entry.mode?.let { !it.equals("Public", ignoreCase = true) },
+            createdAt = entry.createdAt,
+        )
     }
 }

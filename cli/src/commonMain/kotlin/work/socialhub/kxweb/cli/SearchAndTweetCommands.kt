@@ -36,8 +36,8 @@ class SearchTweetsCommand : PagedApiCommand(
     private val type by option(
         "--type",
         metavar = "TYPE",
-        help = "Search type: latest, top, people, media, photos, videos (default: latest)",
-    ).choice("latest", "top", "people", "media", "photos", "videos", ignoreCase = true)
+        help = "Search type: latest, top, media, photos, videos (default: latest). Use `search users` for people.",
+    ).choice("latest", "top", "media", "photos", "videos", ignoreCase = true)
         .default("latest")
 
     override fun run() = runApi { xweb ->

@@ -75,12 +75,12 @@ class AuthResolver(
         }
 
         repository.load(configPath)?.let { stored ->
-            validateCredentials(stored, "credentials file ($configPath)")
-            if (stored.hasUserCredentials() || stored.guest) {
-                val credentials = if (stored.clientTransactionId.isNullOrBlank()) {
-                    stored.copy(clientTransactionId = envVar("XWEB_CLIENT_TRANSACTION_ID"))
+            val normalized = normalizeCredentials(stored, "credentials file ($configPath)")
+            if (normalized.hasUserCredentials() || normalized.guest) {
+                val credentials = if (normalized.clientTransactionId.isNullOrBlank()) {
+                    normalized.copy(clientTransactionId = envVar("XWEB_CLIENT_TRANSACTION_ID"))
                 } else {
-                    stored
+                    normalized
                 }
                 return ResolvedAuth(
                     credentials = credentials,
@@ -137,11 +137,14 @@ class AuthResolver(
                     "Both XWEB_OAUTH_TOKEN and XWEB_OAUTH_SECRET are required when using OAuth."
                 )
             }
-            return Credentials(
-                oauthToken = oauthToken,
-                oauthSecret = oauthSecret,
-                clientTransactionId = clientTransactionId,
-            ).also { validateCredentials(it, "environment variables") }
+            return normalizeCredentials(
+                Credentials(
+                    oauthToken = oauthToken,
+                    oauthSecret = oauthSecret,
+                    clientTransactionId = clientTransactionId,
+                ),
+                "environment variables",
+            )
         }
 
         if (cookie != null) {
@@ -174,9 +177,11 @@ class AuthResolver(
     }
 }
 
-fun validateCredentials(credentials: Credentials, sourceLabel: String = "credentials") {
-    if (credentials.guest && !credentials.hasUserCredentials()) return
-
+/**
+ * Validate and normalize credentials so cookie-based credentials always expose
+ * the auth_token and ct0 fields used for request headers.
+ */
+fun normalizeCredentials(credentials: Credentials, sourceLabel: String = "credentials"): Credentials {
     if (!credentials.oauthToken.isNullOrBlank() || !credentials.oauthSecret.isNullOrBlank()) {
         if (credentials.oauthToken.isNullOrBlank() || credentials.oauthSecret.isNullOrBlank()) {
             throw IllegalArgumentException("$sourceLabel: both OAuth token and secret are required.")
@@ -187,22 +192,43 @@ fun validateCredentials(credentials: Credentials, sourceLabel: String = "credent
                     "Use cookie credentials (run `xweb login` or set XWEB_COOKIE)."
             )
         }
-        return
+        if (
+            !credentials.cookieString.isNullOrBlank() ||
+            !credentials.authToken.isNullOrBlank() ||
+            !credentials.csrfToken.isNullOrBlank()
+        ) {
+            throw IllegalArgumentException(
+                "$sourceLabel: OAuth credentials cannot be combined with cookie credentials."
+            )
+        }
+        return credentials.copy(guest = false)
     }
 
     if (!credentials.cookieString.isNullOrBlank()) {
-        val values = parseCookieString(credentials.cookieString)
-        if (credentials.csrfToken.isNullOrBlank() && values["ct0"].isNullOrBlank()) {
-            throw IllegalArgumentException(
-                "$sourceLabel: ct0 (CSRF token) is missing. Run `xweb login` again."
-            )
-        }
-        if (credentials.authToken.isNullOrBlank() && values["auth_token"].isNullOrBlank()) {
-            throw IllegalArgumentException(
+        var cookie = normalizeCookieString(credentials.cookieString)
+        val values = parseCookieString(cookie)
+        val authToken = values["auth_token"]?.takeIf { it.isNotBlank() }
+            ?: credentials.authToken?.trim()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
                 "$sourceLabel: auth_token is missing. Run `xweb login` again."
             )
+        val csrfToken = values["ct0"]?.takeIf { it.isNotBlank() }
+            ?: credentials.csrfToken?.trim()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "$sourceLabel: ct0 (CSRF token) is missing. Run `xweb login` again."
+            )
+        if (values["auth_token"].isNullOrBlank()) {
+            cookie = appendCookieValue(cookie, "auth_token", authToken)
         }
-        return
+        if (values["ct0"].isNullOrBlank()) {
+            cookie = appendCookieValue(cookie, "ct0", csrfToken)
+        }
+        return credentials.copy(
+            authToken = authToken,
+            csrfToken = csrfToken,
+            cookieString = cookie,
+            guest = false,
+        )
     }
 
     if (!credentials.authToken.isNullOrBlank() || !credentials.csrfToken.isNullOrBlank()) {
@@ -211,10 +237,18 @@ fun validateCredentials(credentials: Credentials, sourceLabel: String = "credent
                 "$sourceLabel: both auth_token and ct0 (CSRF token) are required. Run `xweb login` again."
             )
         }
-        return
+        return credentials.copy(
+            authToken = credentials.authToken.trim(),
+            csrfToken = credentials.csrfToken.trim(),
+            guest = false,
+        )
     }
 
-    if (!credentials.guest) {
-        throw IllegalArgumentException("$sourceLabel: no credentials configured. Run `xweb login`.")
-    }
+    if (credentials.guest) return credentials
+
+    throw IllegalArgumentException("$sourceLabel: no credentials configured. Run `xweb login`.")
+}
+
+fun validateCredentials(credentials: Credentials, sourceLabel: String = "credentials") {
+    normalizeCredentials(credentials, sourceLabel)
 }

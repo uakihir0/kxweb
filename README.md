@@ -92,9 +92,11 @@ or `XWebFactory.instanceOAuth(...)`.
 A standalone native CLI is available for Linux x64, macOS ARM64, and Windows x64.
 The CLI version is managed separately from the library version in `cli/version.txt`;
 tagged `cli-v*` builds are published to [GitHub Releases](https://github.com/uakihir0/kxweb/releases)
-automatically (library releases use `v*` tags). Binaries are also available from the artifacts of
-the **Build Native CLI** GitHub Actions workflow. Run `./gradlew :cli:printCliVersion` to print the
-CLI version. To build locally:
+automatically (library releases use `v*` tags). Linux and macOS binaries are distributed as
+`.tar.gz` archives (`tar -xzf xweb-linux-x64.tar.gz` or `xweb-macos-arm64.tar.gz`; the included
+`xweb` file is executable), and Windows is distributed as `xweb-windows-x64.exe`. Binaries are also
+available from the artifacts of the **Build Native CLI** GitHub Actions workflow. Run
+`./gradlew :cli:printCliVersion` to print the CLI version. To build locally:
 
 ```shell
 # macOS ARM64

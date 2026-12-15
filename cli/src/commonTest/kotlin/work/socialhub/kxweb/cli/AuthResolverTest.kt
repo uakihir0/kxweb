@@ -169,7 +169,47 @@ class AuthResolverTest {
     }
 
     @Test
+    fun savedCookieStringIsNormalizedOnLoad() {
+        val repo = FakeCredentialsRepository().also {
+            it.save(
+                "/tmp/cfg.json",
+                Credentials(cookieString = "Cookie: foo=bar; auth_token=file-token; ct0=file-ct0"),
+            )
+        }
+        val resolver = AuthResolver(
+            env = env("XWEB_CONFIG" to "/tmp/cfg.json"),
+            repository = repo,
+        )
+        val auth = resolver.resolve()
+        assertEquals(AuthSource.CREDENTIALS_FILE, auth.source)
+        assertFalse(auth.isGuest)
+        assertEquals("file-token", auth.credentials.authToken)
+        assertEquals("file-ct0", auth.credentials.csrfToken)
+        assertEquals("foo=bar; auth_token=file-token; ct0=file-ct0", auth.credentials.cookieString)
+    }
+
+    @Test
+    fun savedCookieStringGetsMissingTokenFromFields() {
+        val repo = FakeCredentialsRepository().also {
+            it.save(
+                "/tmp/cfg.json",
+                Credentials(cookieString = "foo=bar; ct0=file-ct0", authToken = "file-token"),
+            )
+        }
+        val resolver = AuthResolver(
+            env = env("XWEB_CONFIG" to "/tmp/cfg.json"),
+            repository = repo,
+        )
+        val auth = resolver.resolve()
+        assertEquals("foo=bar; ct0=file-ct0; auth_token=file-token", auth.credentials.cookieString)
+        assertEquals("file-token", auth.credentials.authToken)
+        assertEquals("file-ct0", auth.credentials.csrfToken)
+        assertFalse(auth.isGuest)
+    }
+
+    @Test
     fun configPathResolution() {
+        fun normalize(path: String) = path.replace('\\', '/')
         assertEquals("/custom/path.json", resolveConfigPath("/custom/path.json") { null })
         assertEquals(
             "/env/path.json",
@@ -177,21 +217,25 @@ class AuthResolverTest {
         )
         assertEquals(
             "/xdg/xweb/credentials.json",
-            resolveConfigPath(null) { name ->
-                when (name) {
-                    "XDG_CONFIG_HOME" -> "/xdg"
-                    else -> null
+            normalize(
+                resolveConfigPath(null) { name ->
+                    when (name) {
+                        "XDG_CONFIG_HOME" -> "/xdg"
+                        else -> null
+                    }
                 }
-            },
+            ),
         )
         assertEquals(
             "/home/user/.config/xweb/credentials.json",
-            resolveConfigPath(null) { name ->
-                when (name) {
-                    "HOME" -> "/home/user"
-                    else -> null
+            normalize(
+                resolveConfigPath(null) { name ->
+                    when (name) {
+                        "HOME" -> "/home/user"
+                        else -> null
+                    }
                 }
-            },
+            ),
         )
     }
 }

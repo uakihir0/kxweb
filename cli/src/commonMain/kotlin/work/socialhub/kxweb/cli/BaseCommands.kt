@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
 import work.socialhub.kxweb.XWeb
 import work.socialhub.kxweb.XWebException
 import work.socialhub.kxweb.entity.share.Response
+import work.socialhub.kxweb.model.MutationResult
+import work.socialhub.kxweb.model.UploadMediaResult
 
 abstract class BaseCliCommand(
     name: String,
@@ -120,6 +122,22 @@ abstract class ApiCommand(
             json.encodeToString(serializer, response.data)
         }
         writeOutput(text)
+    }
+
+    protected fun emitMutationResult(response: Response<MutationResult>) {
+        emit(response, MutationResult.serializer())
+        if (!response.data.success) {
+            echo("Error: ${response.data.error ?: "Mutation failed"}", err = true)
+            throw ProgramResult(1)
+        }
+    }
+
+    protected fun emitUploadResult(response: Response<UploadMediaResult>) {
+        emit(response, UploadMediaResult.serializer())
+        if (!response.data.success) {
+            echo("Error: ${response.data.error ?: "Media upload failed"}", err = true)
+            throw ProgramResult(1)
+        }
     }
 
     private fun writeOutput(text: String) {

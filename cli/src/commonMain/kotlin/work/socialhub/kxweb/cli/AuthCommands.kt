@@ -58,7 +58,7 @@ class LoginCommand : BaseCliCommand(
 
     override fun run() {
         val credentials = try {
-            buildCredentials()
+            normalizeCredentials(buildCredentials(), "credentials")
         } catch (e: Exception) {
             fail(e.message ?: "Failed to read credentials")
         }
@@ -198,14 +198,21 @@ class LoginCommand : BaseCliCommand(
     }
 
     private fun promptLine(prompt: String): String? {
-        echo(prompt)
-        return readlnOrNull()?.trim()
+        return readSecretLine(prompt)
     }
 
     private fun verifyCredentials(credentials: Credentials, path: String) {
         try {
+            val envClientTransactionId = getEnvVar("XWEB_CLIENT_TRANSACTION_ID")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+            val effectiveCredentials = if (credentials.clientTransactionId.isNullOrBlank()) {
+                credentials.copy(clientTransactionId = envClientTransactionId)
+            } else {
+                credentials
+            }
             val auth = ResolvedAuth(
-                credentials = credentials,
+                credentials = effectiveCredentials,
                 source = AuthSource.CREDENTIALS_FILE,
                 description = "credentials file ($path)",
                 configPath = path,

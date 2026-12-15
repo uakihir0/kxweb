@@ -91,6 +91,9 @@ Linux x64、macOS ARM64、Windows x64 向けのネイティブ CLI を提供し�
 CLI のバージョンは本体ライブラリとは切り離して `cli/version.txt` で管理しています。
 `cli-v*` タグのビルドは自動で [GitHub Releases](https://github.com/uakihir0/kxweb/releases) に
 添付されます（ライブラリのリリースは従来どおり `v*` タグです）。
+Linux と macOS 向けバイナリは `.tar.gz` アーカイブで配布されます
+（`tar -xzf xweb-linux-x64.tar.gz` または `xweb-macos-arm64.tar.gz` で展開すると実行可能な
+`xweb` が取り出せます）。Windows 向けは `xweb-windows-x64.exe` です。
 GitHub Actions の **Build Native CLI** ワークフローの Artifacts からもダウンロードできます。
 CLI のバージョンは `./gradlew :cli:printCliVersion` で確認できます。
 ローカルでビルドする場合は以下を実行します。

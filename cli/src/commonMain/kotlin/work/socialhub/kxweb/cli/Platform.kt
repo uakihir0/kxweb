@@ -8,6 +8,12 @@ expect fun getEnvVar(name: String): String?
 expect val isOAuthSupported: Boolean
 
 /**
- * Best-effort restriction of a file to the current user (0600 on Unix).
+ * Read a line from standard input without echoing the typed characters on a terminal.
  */
-expect fun restrictFilePermissions(path: String)
+expect fun readSecretLine(prompt: String): String?
+
+/**
+ * Atomically replace [path] with [content], creating the new file with owner-only
+ * permissions where the platform supports it.
+ */
+expect fun writePrivateFileAtomically(path: String, content: String)

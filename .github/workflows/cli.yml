@@ -46,17 +46,20 @@ jobs:
             gradle_target: LinuxX64
             binary_path: cli/build/bin/linuxX64/releaseExecutable/xweb.kexe
             artifact: xweb-linux-x64
-            asset_name: xweb-linux-x64
+            asset_name: xweb-linux-x64.tar.gz
+            package: tar
           - os: macos-latest
             gradle_target: MacosArm64
             binary_path: cli/build/bin/macosArm64/releaseExecutable/xweb.kexe
             artifact: xweb-macos-arm64
-            asset_name: xweb-macos-arm64
+            asset_name: xweb-macos-arm64.tar.gz
+            package: tar
           - os: windows-latest
             gradle_target: MingwX64
             binary_path: cli/build/bin/mingwX64/releaseExecutable/xweb.exe
             artifact: xweb-windows-x64
             asset_name: xweb-windows-x64.exe
+            package: none
 
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +84,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp "${{ matrix.binary_path }}" "dist/${{ matrix.asset_name }}"
+          if [ "${{ matrix.package }}" = "tar" ]; then
+            cp "${{ matrix.binary_path }}" dist/xweb
+            chmod +x dist/xweb
+            tar -czf "dist/${{ matrix.asset_name }}" -C dist xweb
+            rm dist/xweb
+          else
+            cp "${{ matrix.binary_path }}" "dist/${{ matrix.asset_name }}"
+          fi
 
       - name: Upload native binary
         uses: actions/upload-artifact@v4

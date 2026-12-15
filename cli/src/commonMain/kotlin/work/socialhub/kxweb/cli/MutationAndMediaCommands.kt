@@ -19,9 +19,7 @@ import work.socialhub.kxweb.entity.media.UploadMediaRequest
 import work.socialhub.kxweb.entity.post.CreateTweetRequest
 import work.socialhub.kxweb.entity.post.DeleteTweetRequest
 import work.socialhub.kxweb.entity.search.SearchSearchResponse
-import work.socialhub.kxweb.model.MutationResult
 import work.socialhub.kxweb.model.Tweet
-import work.socialhub.kxweb.model.UploadMediaResult
 
 class PostGroup : BaseCliCommand("post", "Create and delete tweets") {
     override fun run() = Unit
@@ -52,6 +50,10 @@ class PostCreateCommand : ApiCommand(
             it.replyToTweetId = replyTo
         }
         val response = xweb.post().createTweetBlocking(request)
+        if (response.data.id.isNullOrBlank()) {
+            val detail = response.json.take(1000).ifBlank { "no tweet returned" }
+            fail("Failed to create tweet: $detail")
+        }
         emit(response, Tweet.serializer())
     }
 }
@@ -65,7 +67,7 @@ class PostDeleteCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = DeleteTweetRequest().also { it.tweetId = tweetId }
         val response = xweb.post().deleteTweetBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -82,7 +84,7 @@ class EngagementLikeCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = LikeRequest().also { it.tweetId = tweetId }
         val response = xweb.engagement().likeBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -95,7 +97,7 @@ class EngagementUnlikeCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = LikeRequest().also { it.tweetId = tweetId }
         val response = xweb.engagement().unlikeBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -108,7 +110,7 @@ class EngagementRetweetCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = RetweetRequest().also { it.tweetId = tweetId }
         val response = xweb.engagement().retweetBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -121,7 +123,7 @@ class EngagementUnretweetCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = RetweetRequest().also { it.tweetId = tweetId }
         val response = xweb.engagement().unretweetBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -138,7 +140,7 @@ class FollowAddCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = FollowRequest().also { it.userId = userId }
         val response = xweb.follow().followBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -151,7 +153,7 @@ class FollowRemoveCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = FollowRequest().also { it.userId = userId }
         val response = xweb.follow().unfollowBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -199,7 +201,7 @@ class BookmarkAddCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = BookmarkRequest().also { it.tweetId = tweetId }
         val response = xweb.bookmark().bookmarkBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -212,7 +214,7 @@ class BookmarkRemoveCommand : ApiCommand(
     override fun run() = runApi { xweb ->
         val request = BookmarkRequest().also { it.tweetId = tweetId }
         val response = xweb.bookmark().unbookmarkBlocking(request)
-        emit(response, MutationResult.serializer())
+        emitMutationResult(response)
     }
 }
 
@@ -272,7 +274,7 @@ class MediaUploadCommand : ApiCommand(
             it.altText = altText
         }
         val response = xweb.media().uploadMediaBlocking(request)
-        emit(response, UploadMediaResult.serializer())
+        emitUploadResult(response)
     }
 
     private fun guessMimeType(fileName: String): String {

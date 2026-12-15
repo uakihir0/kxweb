@@ -4,7 +4,7 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
-import kotlinx.io.writeString
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -110,12 +110,14 @@ interface CredentialsRepository {
 }
 
 class FileCredentialsRepository : CredentialsRepository {
+    @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
         explicitNulls = false
         prettyPrint = true
         prettyPrintIndent = "  "
+        exceptionsWithDebugInfo = false
     }
 
     override fun exists(path: String): Boolean {
@@ -134,13 +136,15 @@ class FileCredentialsRepository : CredentialsRepository {
         val filePath = Path(path)
         filePath.parent?.let { SystemFileSystem.createDirectories(it) }
         val text = json.encodeToString(Credentials.serializer(), credentials)
-        SystemFileSystem.sink(filePath).buffered().use { it.writeString(text) }
-        restrictFilePermissions(path)
+        writePrivateFileAtomically(path, text)
     }
 
     override fun delete(path: String): Boolean {
         val filePath = Path(path)
-        if (!SystemFileSystem.exists(filePath)) return false
+        val metadata = SystemFileSystem.metadataOrNull(filePath) ?: return false
+        if (metadata.isDirectory) {
+            throw IllegalArgumentException("Refusing to delete directory: $path")
+        }
         SystemFileSystem.delete(filePath, mustExist = false)
         return true
     }
