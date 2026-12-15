@@ -8,3 +8,5 @@ import platform.posix.getenv
 actual fun getEnvVar(name: String): String? {
     return getenv(name)?.toKString()
 }
+
+actual val isOAuthSupported: Boolean = false

@@ -118,7 +118,7 @@ CLI のバージョンは `./gradlew :cli:printCliVersion` で確認できます
 
 - `XWEB_COOKIE` — `auth_token` と `ct0` を含む `x.com` の Cookie 文字列
 - `XWEB_AUTH_TOKEN` と `XWEB_CSRF_TOKEN`（または `XWEB_CT0`） — Cookie の値を個別に指定
-- `XWEB_OAUTH_TOKEN` と `XWEB_OAUTH_SECRET` — OAuth1 認証情報
+- `XWEB_OAUTH_TOKEN` と `XWEB_OAUTH_SECRET` — OAuth1 認証情報（JVM ターゲットのみ。ネイティブでは OAuth1 署名に未対応のため Cookie 認証を使用してください）
 - `XWEB_GUEST=1` — ゲストモードを強制
 - `XWEB_CONFIG` — 認証情報ファイルのパス
 - `XWEB_CLIENT_TRANSACTION_ID` — `x-client-transaction-id` ヘッダー値

@@ -53,6 +53,18 @@ class AuthResolver(
             )
         }
 
+        if (isTruthy(envVar("XWEB_GUEST"))) {
+            return ResolvedAuth(
+                credentials = Credentials(
+                    guest = true,
+                    clientTransactionId = envVar("XWEB_CLIENT_TRANSACTION_ID"),
+                ),
+                source = AuthSource.ENVIRONMENT,
+                description = "guest mode (XWEB_GUEST)",
+                configPath = configPath,
+            )
+        }
+
         credentialsFromEnvironment()?.let { credentials ->
             return ResolvedAuth(
                 credentials = credentials,
@@ -87,18 +99,6 @@ class AuthResolver(
             }
         }
 
-        if (isTruthy(envVar("XWEB_GUEST"))) {
-            return ResolvedAuth(
-                credentials = Credentials(
-                    guest = true,
-                    clientTransactionId = envVar("XWEB_CLIENT_TRANSACTION_ID"),
-                ),
-                source = AuthSource.ENVIRONMENT,
-                description = "guest mode (XWEB_GUEST)",
-                configPath = configPath,
-            )
-        }
-
         return ResolvedAuth(
             credentials = Credentials(
                 guest = true,
@@ -120,7 +120,6 @@ class AuthResolver(
         val csrfToken = envVar("XWEB_CSRF_TOKEN") ?: envVar("XWEB_CT0")
         val oauthToken = envVar("XWEB_OAUTH_TOKEN")
         val oauthSecret = envVar("XWEB_OAUTH_SECRET")
-        val guest = isTruthy(envVar("XWEB_GUEST"))
         val clientTransactionId = envVar("XWEB_CLIENT_TRANSACTION_ID")
 
         val hasAnyCredential = listOf(
@@ -130,13 +129,7 @@ class AuthResolver(
             oauthToken,
             oauthSecret,
         ).any { it != null }
-        if (!hasAnyCredential) {
-            return if (guest) {
-                Credentials(guest = true, clientTransactionId = clientTransactionId)
-            } else {
-                null
-            }
-        }
+        if (!hasAnyCredential) return null
 
         if (oauthToken != null || oauthSecret != null) {
             if (oauthToken == null || oauthSecret == null) {
@@ -177,7 +170,7 @@ class AuthResolver(
             )
         }
 
-        return Credentials(guest = true, clientTransactionId = clientTransactionId)
+        return null
     }
 }
 
@@ -187,6 +180,12 @@ fun validateCredentials(credentials: Credentials, sourceLabel: String = "credent
     if (!credentials.oauthToken.isNullOrBlank() || !credentials.oauthSecret.isNullOrBlank()) {
         if (credentials.oauthToken.isNullOrBlank() || credentials.oauthSecret.isNullOrBlank()) {
             throw IllegalArgumentException("$sourceLabel: both OAuth token and secret are required.")
+        }
+        if (!isOAuthSupported) {
+            throw IllegalArgumentException(
+                "$sourceLabel: OAuth1 authentication is not supported on native builds. " +
+                    "Use cookie credentials (run `xweb login` or set XWEB_COOKIE)."
+            )
         }
         return
     }

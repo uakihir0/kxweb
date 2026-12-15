@@ -31,13 +31,13 @@ class LoginCommand : BaseCliCommand(
     private val oauthToken by option(
         "--oauth-token",
         metavar = "TOKEN",
-        help = "OAuth1 access token",
+        help = "OAuth1 access token (JVM target only; native builds use cookie credentials)",
     )
 
     private val oauthSecret by option(
         "--oauth-secret",
         metavar = "SECRET",
-        help = "OAuth1 access token secret",
+        help = "OAuth1 access token secret (JVM target only; native builds use cookie credentials)",
     )
 
     private val guest by option(

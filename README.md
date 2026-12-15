@@ -121,7 +121,7 @@ over the saved credentials file):
 
 - `XWEB_COOKIE` — full `x.com` cookie string containing `auth_token` and `ct0`
 - `XWEB_AUTH_TOKEN` and `XWEB_CSRF_TOKEN` (or `XWEB_CT0`) — cookie values separately
-- `XWEB_OAUTH_TOKEN` and `XWEB_OAUTH_SECRET` — OAuth1 credentials
+- `XWEB_OAUTH_TOKEN` and `XWEB_OAUTH_SECRET` — OAuth1 credentials (JVM target only; OAuth1 signing is not supported on native builds, use cookie credentials)
 - `XWEB_GUEST=1` — force guest mode
 - `XWEB_CONFIG` — path to the credentials file
 - `XWEB_CLIENT_TRANSACTION_ID` — explicit `x-client-transaction-id` header value

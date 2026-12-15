@@ -140,6 +140,21 @@ class AuthResolverTest {
     }
 
     @Test
+    fun xwebGuestEnvironmentOverridesEnvironmentCredentials() {
+        val resolver = AuthResolver(
+            env = env(
+                "XWEB_GUEST" to "1",
+                "XWEB_COOKIE" to "auth_token=env-token; ct0=env-ct0",
+            ),
+            repository = FakeCredentialsRepository(),
+        )
+        val auth = resolver.resolve()
+        assertEquals(AuthSource.ENVIRONMENT, auth.source)
+        assertTrue(auth.isGuest)
+        assertTrue(auth.credentials.guest)
+    }
+
+    @Test
     fun invalidCredentialsFileThrows() {
         val repo = FakeCredentialsRepository().also {
             it.save("/tmp/cfg.json", Credentials(authToken = "only-token"))
