@@ -1,6 +1,8 @@
 package work.socialhub.kxweb.internal.share
 
 import work.socialhub.kxweb.internal.entity.ListEntry
+import work.socialhub.kxweb.internal.entity.TimelineEntry
+import work.socialhub.kxweb.internal.entity.TimelineModuleItem
 import work.socialhub.kxweb.internal.entity.TweetResult
 import work.socialhub.kxweb.internal.entity.TimelineInstruction
 import work.socialhub.kxweb.internal.entity.UserResult
@@ -61,6 +63,9 @@ object TweetParser {
 
         val retweetedResult = legacy?.retweetedStatusResult?.result
             ?.let(::unwrapTweetResult)
+        val quotedResult = (source.quotedStatusResult ?: legacy?.quotedStatusResult)
+            ?.result
+            ?.let(::unwrapTweetResult)
 
         return Tweet(
             id = source.restId,
@@ -82,6 +87,9 @@ object TweetParser {
             lang = legacy?.lang,
             article = article,
             retweetedTweet = retweetedResult
+                ?.takeIf { it.restId != null && it.legacy != null }
+                ?.let(::parseTweetResult),
+            quotedTweet = quotedResult
                 ?.takeIf { it.restId != null && it.legacy != null }
                 ?.let(::parseTweetResult),
         )
@@ -139,44 +147,48 @@ object TweetParser {
             }
         }
 
-        for (instruction in instructions) {
-            val entries = instruction.entries ?: continue
+        fun appendModuleItem(moduleItem: TimelineModuleItem) {
+            val moduleContent = moduleItem.item?.itemContent
+            val modulePromoted = moduleContent?.promotedMetadata != null ||
+                moduleItem.entryId?.contains("promoted", ignoreCase = true) == true
+            appendTweet(
+                moduleContent?.tweetResults?.result,
+                isAd = modulePromoted,
+            )
+        }
 
-            for (entry in entries) {
-                val content = entry.content ?: continue
+        fun appendEntry(entry: TimelineEntry?) {
+            val content = entry?.content ?: return
 
-                val cursorType = content.cursorType
-                if (cursorType != null) {
-                    if (
-                        cursorType.equals("Bottom", ignoreCase = true) ||
-                        cursorType.equals("ShowMoreThreads", ignoreCase = true)
-                    ) {
-                        content.value?.takeIf { it.isNotBlank() }?.let { cursor = it }
-                    }
-                    continue
+            val cursorType = content.cursorType
+            if (cursorType != null) {
+                if (
+                    cursorType.equals("Bottom", ignoreCase = true) ||
+                    cursorType.equals("ShowMoreThreads", ignoreCase = true)
+                ) {
+                    content.value?.takeIf { it.isNotBlank() }?.let { cursor = it }
                 }
-
-                // Single-item entry (TimelineTimelineItem)
-                val itemContent = content.itemContent
-                val entryPromoted = entry.entryId?.contains("promoted", ignoreCase = true) == true
-                appendTweet(
-                    itemContent?.tweetResults?.result,
-                    isAd = itemContent?.promotedMetadata != null ||
-                        (entryPromoted && itemContent != null),
-                )
-
-                // Module entry (TimelineTimelineModule), e.g. conversation
-                // replies / related tweets in TweetDetail or grouped results.
-                content.items?.forEach { moduleItem ->
-                    val moduleContent = moduleItem.item?.itemContent
-                    val modulePromoted = moduleContent?.promotedMetadata != null ||
-                        moduleItem.entryId?.contains("promoted", ignoreCase = true) == true
-                    appendTweet(
-                        moduleContent?.tweetResults?.result,
-                        isAd = modulePromoted,
-                    )
-                }
+                return
             }
+
+            // Single-item entry (TimelineTimelineItem)
+            val itemContent = content.itemContent
+            val entryPromoted = entry.entryId?.contains("promoted", ignoreCase = true) == true
+            appendTweet(
+                itemContent?.tweetResults?.result,
+                isAd = itemContent?.promotedMetadata != null ||
+                    (entryPromoted && itemContent != null),
+            )
+
+            // Module entry (TimelineTimelineModule), e.g. conversation
+            // replies / related tweets in TweetDetail or grouped results.
+            content.items?.forEach(::appendModuleItem)
+        }
+
+        for (instruction in instructions) {
+            instruction.entry?.let(::appendEntry)
+            instruction.entries?.forEach(::appendEntry)
+            instruction.moduleItems?.forEach(::appendModuleItem)
         }
 
         return TimelineParseResult(tweets, cursor)
@@ -243,28 +255,33 @@ object TweetParser {
         val users = mutableListOf<User>()
         var cursor: String? = null
 
-        for (instruction in instructions) {
-            val entries = instruction.entries ?: continue
+        fun appendEntry(entry: TimelineEntry) {
+            val content = entry.content ?: return
+            if (content.cursorType == "Bottom") {
+                cursor = content.value
+                return
+            }
 
-            for (entry in entries) {
-                val content = entry.content ?: continue
+            // Single-item entry (TimelineItem)
+            content.itemContent?.userResults?.result?.let {
+                users.add(parseUserResult(it))
+            }
 
-                if (content.cursorType == "Bottom") {
-                    cursor = content.value
-                    continue
-                }
-
-                // Single-item entry (TimelineItem)
-                content.itemContent?.userResults?.result?.let {
+            // Module entry (TimelineModule with grouped items), e.g. the
+            // "People" tab of search results.
+            content.items?.forEach { moduleItem ->
+                moduleItem.item?.itemContent?.userResults?.result?.let {
                     users.add(parseUserResult(it))
                 }
+            }
+        }
 
-                // Module entry (TimelineModule with grouped items), e.g. the
-                // "People" tab of search results.
-                content.items?.forEach { moduleItem ->
-                    moduleItem.item?.itemContent?.userResults?.result?.let {
-                        users.add(parseUserResult(it))
-                    }
+        for (instruction in instructions) {
+            instruction.entry?.let(::appendEntry)
+            instruction.entries?.forEach(::appendEntry)
+            instruction.moduleItems?.forEach { moduleItem ->
+                moduleItem.item?.itemContent?.userResults?.result?.let {
+                    users.add(parseUserResult(it))
                 }
             }
         }
@@ -283,21 +300,24 @@ object TweetParser {
         val lists = mutableListOf<TwitterList>()
         var cursor: String? = null
 
+        fun appendEntry(entry: TimelineEntry) {
+            val content = entry.content ?: return
+            if (content.cursorType == "Bottom") {
+                cursor = content.value
+                return
+            }
+
+            content.itemContent?.list?.let { lists.add(parseListEntry(it)) }
+            content.items?.forEach { moduleItem ->
+                moduleItem.item?.itemContent?.list?.let { lists.add(parseListEntry(it)) }
+            }
+        }
+
         for (instruction in instructions) {
-            val entries = instruction.entries ?: continue
-
-            for (entry in entries) {
-                val content = entry.content ?: continue
-
-                if (content.cursorType == "Bottom") {
-                    cursor = content.value
-                    continue
-                }
-
-                content.itemContent?.list?.let { lists.add(parseListEntry(it)) }
-                content.items?.forEach { moduleItem ->
-                    moduleItem.item?.itemContent?.list?.let { lists.add(parseListEntry(it)) }
-                }
+            instruction.entry?.let(::appendEntry)
+            instruction.entries?.forEach(::appendEntry)
+            instruction.moduleItems?.forEach { moduleItem ->
+                moduleItem.item?.itemContent?.list?.let { lists.add(parseListEntry(it)) }
             }
         }
 

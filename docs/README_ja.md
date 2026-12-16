@@ -128,7 +128,8 @@ CLI のバージョンは `./gradlew :cli:printCliVersion` で確認できます
 
 認証情報がない場合は読み取り専用のゲストモードにフォールバックします（`--guest` で強制可能）。
 各 API コマンドは正規化された JSON を出力します（`--compact`、`--raw`、`-o FILE` に対応）。
-正規化されたツイートには、広告判定の `isAd`、`note_tweet` の全文を示す `noteText`（`text` も全文）、
+正規化されたツイートには、返信先 `inReplyToStatusId`、引用元 `quotedTweet`（ID・本文・ユーザーを含む）、
+広告判定の `isAd`、`note_tweet` の全文を示す `noteText`（`text` も全文）、
 リンク先 URL `expandedUrl` を含む `urls` が含まれます。
 
 ```shell

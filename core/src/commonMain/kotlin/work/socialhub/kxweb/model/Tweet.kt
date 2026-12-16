@@ -28,4 +28,5 @@ data class Tweet(
     var lang: String? = null,
     var article: Article? = null,
     var retweetedTweet: Tweet? = null,
+    var quotedTweet: Tweet? = null,
 )
