@@ -1,21 +1,28 @@
 package work.socialhub.kxweb
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import work.socialhub.kxweb.internal.entity.ArticleContainer
 import work.socialhub.kxweb.internal.entity.ArticleCoverMedia
 import work.socialhub.kxweb.internal.entity.ArticleCoverMediaInfo
 import work.socialhub.kxweb.internal.entity.ArticleResult
 import work.socialhub.kxweb.internal.entity.ArticleResults
+import work.socialhub.kxweb.internal.entity.GraphQLUserTweetsRoot
 import work.socialhub.kxweb.internal.entity.ItemContent
 import work.socialhub.kxweb.internal.entity.TimelineEntry
 import work.socialhub.kxweb.internal.entity.TimelineEntryContent
 import work.socialhub.kxweb.internal.entity.TimelineInstruction
 import work.socialhub.kxweb.internal.entity.TimelineModuleItem
 import work.socialhub.kxweb.internal.entity.TimelineModuleItemInner
+import work.socialhub.kxweb.internal.entity.NoteTweetContainer
+import work.socialhub.kxweb.internal.entity.NoteTweetResult
+import work.socialhub.kxweb.internal.entity.NoteTweetResults
 import work.socialhub.kxweb.internal.entity.TweetCore
+import work.socialhub.kxweb.internal.entity.TweetEntities
 import work.socialhub.kxweb.internal.entity.TweetLegacy
 import work.socialhub.kxweb.internal.entity.TweetResult
 import work.socialhub.kxweb.internal.entity.TweetResults
+import work.socialhub.kxweb.internal.entity.TweetUrlEntity
 import work.socialhub.kxweb.internal.entity.TweetViews
 import work.socialhub.kxweb.internal.entity.UserLegacy
 import work.socialhub.kxweb.internal.entity.UserResult
@@ -538,6 +545,143 @@ class TweetParserTest {
         assertEquals(56, user.followingCount)
         assertEquals(789, user.statusesCount)
         assertEquals(true, user.verified)
+    }
+
+    @Test
+    fun testParseTweetResultWithNoteTweetAndUrls() {
+        val fullText = "Long note text that does not fit in legacy.full_text"
+        val tweetResult = TweetResult(
+            restId = "2000",
+            legacy = TweetLegacy(
+                fullText = "Long note text that does not fit in… https://t.co/abc",
+                entities = TweetEntities(urls = emptyList()),
+            ),
+            noteTweet = NoteTweetContainer(
+                isExpandable = true,
+                noteTweetResults = NoteTweetResults(
+                    result = NoteTweetResult(
+                        id = "note-1",
+                        text = fullText,
+                        entitySet = TweetEntities(
+                            urls = listOf(
+                                TweetUrlEntity(
+                                    url = "https://t.co/abc",
+                                    expandedUrl = "https://example.com/full-article",
+                                    displayUrl = "example.com/full-article",
+                                    indices = listOf(10, 30),
+                                )
+                            )
+                        ),
+                    )
+                ),
+            ),
+        )
+
+        val tweet = TweetParser.parseTweetResult(tweetResult)
+
+        assertEquals(fullText, tweet.text)
+        assertEquals(fullText, tweet.noteText)
+        assertEquals(1, tweet.urls.size)
+        assertEquals("https://t.co/abc", tweet.urls[0].url)
+        assertEquals("https://example.com/full-article", tweet.urls[0].expandedUrl)
+        assertEquals("example.com/full-article", tweet.urls[0].displayUrl)
+        assertEquals(listOf(10, 30), tweet.urls[0].indices)
+    }
+
+    @Test
+    fun testParseTweetResultWithLegacyUrls() {
+        val tweetResult = TweetResult(
+            restId = "2001",
+            legacy = TweetLegacy(
+                fullText = "Check this https://t.co/xyz",
+                entities = TweetEntities(
+                    urls = listOf(
+                        TweetUrlEntity(
+                            url = "https://t.co/xyz",
+                            expandedUrl = "https://example.org/page",
+                            displayUrl = "example.org/page",
+                        )
+                    )
+                ),
+            ),
+        )
+
+        val tweet = TweetParser.parseTweetResult(tweetResult)
+
+        assertEquals(1, tweet.urls.size)
+        assertEquals("https://example.org/page", tweet.urls[0].expandedUrl)
+    }
+
+    @Test
+    fun testParseTimelineInstructionsMarksPromotedEntries() {
+        val promotedResult = TweetResult(
+            restId = "3000",
+            legacy = TweetLegacy(fullText = "Promoted tweet"),
+        )
+        val regularResult = TweetResult(
+            restId = "3001",
+            legacy = TweetLegacy(fullText = "Regular tweet"),
+        )
+        val instructions = listOf(
+            TimelineInstruction(
+                type = "TimelineAddEntries",
+                entries = listOf(
+                    TimelineEntry(
+                        entryId = "promoted-tweet-3000",
+                        content = TimelineEntryContent(
+                            itemContent = ItemContent(
+                                tweetResults = TweetResults(result = promotedResult),
+                                promotedMetadata = JsonObject(emptyMap()),
+                            )
+                        ),
+                    ),
+                    TimelineEntry(
+                        entryId = "conversationthread-1",
+                        content = TimelineEntryContent(
+                            items = listOf(
+                                TimelineModuleItem(
+                                    entryId = "conversationthread-1-promoted-tweet-3000",
+                                    item = TimelineModuleItemInner(
+                                        itemContent = ItemContent(
+                                            tweetResults = TweetResults(result = promotedResult),
+                                            promotedMetadata = JsonObject(emptyMap()),
+                                        )
+                                    ),
+                                ),
+                                TimelineModuleItem(
+                                    entryId = "conversationthread-1-tweet-3001",
+                                    item = TimelineModuleItemInner(
+                                        itemContent = ItemContent(
+                                            tweetResults = TweetResults(result = regularResult),
+                                        )
+                                    ),
+                                ),
+                            )
+                        ),
+                    ),
+                )
+            )
+        )
+
+        val result = TweetParser.parseTimelineInstructions(instructions)
+
+        assertEquals(listOf("3000", "3001"), result.tweets.map { it.id })
+        assertEquals(true, result.tweets.first { it.id == "3000" }.isAd)
+        assertEquals(false, result.tweets.first { it.id == "3001" }.isAd)
+    }
+
+    @Test
+    fun testDeserializeUserTweetsTimelineFallbackVariants() {
+        val json = Json { ignoreUnknownKeys = true }
+        val newShape = json.decodeFromString<GraphQLUserTweetsRoot>(
+            """{"data":{"user":{"result":{"timeline":{"timeline":{"instructions":[]}}}}}}"""
+        )
+        val legacyShape = json.decodeFromString<GraphQLUserTweetsRoot>(
+            """{"data":{"user":{"result":{"timeline_v2":{"timeline":{"instructions":[]}}}}}}"""
+        )
+
+        assertNotNull(newShape.data?.user?.result?.timeline)
+        assertNotNull(legacyShape.data?.user?.result?.timelineV2)
     }
 
     @Test

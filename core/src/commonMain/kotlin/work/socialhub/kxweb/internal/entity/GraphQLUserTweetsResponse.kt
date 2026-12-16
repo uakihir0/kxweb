@@ -1,6 +1,7 @@
 package work.socialhub.kxweb.internal.entity
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 
 @Serializable
 data class GraphQLUserTweetsRoot(
@@ -19,7 +20,9 @@ data class GraphQLUserTweetsUser(
 
 @Serializable
 data class GraphQLUserTweetsResult(
-    val timeline_v2: GraphQLUserTimeline? = null,
+    @SerialName("timeline_v2")
+    val timelineV2: GraphQLUserTimeline? = null,
+    val timeline: GraphQLUserTimeline? = null,
 )
 
 @Serializable

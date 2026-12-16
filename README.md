@@ -130,6 +130,8 @@ over the saved credentials file):
 
 With no credentials the CLI falls back to read-only guest mode; pass `--guest` to force it.
 All API commands print normalized JSON (`--compact`, `--raw`, and `-o FILE` are supported).
+Normalized tweets include `isAd` for promoted entries, `noteText` plus full `text`
+for `note_tweet` long posts, and `urls` with destination `expandedUrl` values.
 
 ```shell
 xweb login
