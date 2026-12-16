@@ -46,7 +46,9 @@ data class Timeline(
 @Serializable
 data class TimelineInstruction(
     val type: String? = null,
+    val entry: TimelineEntry? = null,
     val entries: List<TimelineEntry>? = null,
+    val moduleItems: List<TimelineModuleItem>? = null,
 )
 
 @Serializable
@@ -112,6 +114,8 @@ data class TweetResult(
     val article: ArticleContainer? = null,
     @SerialName("note_tweet")
     val noteTweet: NoteTweetContainer? = null,
+    @SerialName("quoted_status_result")
+    val quotedStatusResult: TweetResults? = null,
     // Catch additional fields without failing
     @SerialName("unmention_data")
     val unmentionData: JsonElement? = null,
@@ -314,6 +318,8 @@ data class TweetLegacy(
     val entities: TweetEntities? = null,
     @SerialName("retweeted_status_result")
     val retweetedStatusResult: TweetResults? = null,
+    @SerialName("quoted_status_result")
+    val quotedStatusResult: TweetResults? = null,
 )
 
 @Serializable

@@ -613,6 +613,105 @@ class TweetParserTest {
     }
 
     @Test
+    fun testParseTweetResultWithQuotedTweetAndReplyTarget() {
+        val quotedResult = TweetResult(
+            restId = "quote-1",
+            legacy = TweetLegacy(fullText = "Quoted original text"),
+            core = TweetCore(
+                userResults = UserResults(
+                    result = UserResult(
+                        restId = "quote-user-1",
+                        core = UserResultCore(
+                            name = "Quoted User",
+                            screenName = "quoted_user",
+                        ),
+                    )
+                )
+            ),
+        )
+        val tweetResult = TweetResult(
+            restId = "reply-1",
+            legacy = TweetLegacy(
+                fullText = "Reply quoting a tweet",
+                inReplyToStatusIdStr = "target-1",
+                conversationIdStr = "target-1",
+                quotedStatusResult = TweetResults(result = quotedResult),
+            ),
+        )
+
+        val tweet = TweetParser.parseTweetResult(tweetResult)
+
+        assertEquals("target-1", tweet.inReplyToStatusId)
+        assertNotNull(tweet.quotedTweet)
+        assertEquals("quote-1", tweet.quotedTweet?.id)
+        assertEquals("Quoted original text", tweet.quotedTweet?.text)
+        assertEquals("quote-user-1", tweet.quotedTweet?.user?.id)
+        assertEquals("quoted_user", tweet.quotedTweet?.user?.screenName)
+        assertEquals("Quoted User", tweet.quotedTweet?.user?.name)
+    }
+
+    @Test
+    fun testParseTimelineAddToModuleInstruction() {
+        val instructions = listOf(
+            TimelineInstruction(
+                type = "TimelineAddToModule",
+                moduleItems = listOf(
+                    TimelineModuleItem(
+                        entryId = "conversationthread-1-tweet-401",
+                        item = TimelineModuleItemInner(
+                            itemContent = ItemContent(
+                                tweetResults = TweetResults(
+                                    result = TweetResult(
+                                        restId = "401",
+                                        legacy = TweetLegacy(
+                                            fullText = "Reply added to module",
+                                            inReplyToStatusIdStr = "400",
+                                            conversationIdStr = "400",
+                                        ),
+                                    )
+                                )
+                            )
+                        ),
+                    )
+                ),
+            )
+        )
+
+        val result = TweetParser.parseTimelineInstructions(instructions)
+
+        assertEquals(1, result.tweets.size)
+        assertEquals("401", result.tweets[0].id)
+        assertEquals("400", result.tweets[0].inReplyToStatusId)
+    }
+
+    @Test
+    fun testParseTimelineInstructionsWithSingleEntryInstruction() {
+        val instructions = listOf(
+            TimelineInstruction(
+                type = "TimelineReplaceEntry",
+                entry = TimelineEntry(
+                    entryId = "tweet-402",
+                    content = TimelineEntryContent(
+                        itemContent = ItemContent(
+                            tweetResults = TweetResults(
+                                result = TweetResult(
+                                    restId = "402",
+                                    legacy = TweetLegacy(fullText = "Replacement tweet"),
+                                )
+                            )
+                        )
+                    ),
+                ),
+            )
+        )
+
+        val result = TweetParser.parseTimelineInstructions(instructions)
+
+        assertEquals(1, result.tweets.size)
+        assertEquals("402", result.tweets[0].id)
+    }
+
+    @Test
     fun testParseTimelineInstructionsMarksPromotedEntries() {
         val promotedResult = TweetResult(
             restId = "3000",
