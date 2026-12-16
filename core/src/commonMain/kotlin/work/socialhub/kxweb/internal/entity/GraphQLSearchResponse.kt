@@ -90,6 +90,8 @@ data class ItemContent(
     @SerialName("user_results")
     val userResults: UserResults? = null,
     val list: ListEntry? = null,
+    /** Present when this item is a promoted/advertised tweet. */
+    val promotedMetadata: JsonElement? = null,
 )
 
 @Serializable
@@ -108,9 +110,36 @@ data class TweetResult(
     val legacy: TweetLegacy? = null,
     val views: TweetViews? = null,
     val article: ArticleContainer? = null,
+    @SerialName("note_tweet")
+    val noteTweet: NoteTweetContainer? = null,
     // Catch additional fields without failing
     @SerialName("unmention_data")
     val unmentionData: JsonElement? = null,
+)
+
+/**
+ * Long-form post content. `legacy.full_text` is truncated for note tweets,
+ * so the full text and URL entities come from here when present.
+ */
+@Serializable
+data class NoteTweetContainer(
+    @SerialName("is_expandable")
+    val isExpandable: Boolean? = null,
+    @SerialName("note_tweet_results")
+    val noteTweetResults: NoteTweetResults? = null,
+)
+
+@Serializable
+data class NoteTweetResults(
+    val result: NoteTweetResult? = null,
+)
+
+@Serializable
+data class NoteTweetResult(
+    val id: String? = null,
+    val text: String? = null,
+    @SerialName("entity_set")
+    val entitySet: TweetEntities? = null,
 )
 
 /**
@@ -295,6 +324,17 @@ data class ExtendedEntities(
 @Serializable
 data class TweetEntities(
     val media: List<MediaEntity>? = null,
+    val urls: List<TweetUrlEntity>? = null,
+)
+
+@Serializable
+data class TweetUrlEntity(
+    val url: String? = null,
+    @SerialName("expanded_url")
+    val expandedUrl: String? = null,
+    @SerialName("display_url")
+    val displayUrl: String? = null,
+    val indices: List<Int> = emptyList(),
 )
 
 @Serializable

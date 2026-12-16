@@ -180,7 +180,9 @@ class UserResourceImpl(
         }
 
         val root = fromJson<GraphQLUserTweetsRoot>(body)
-        val instructions = root.data?.user?.result?.timeline_v2?.timeline?.instructions ?: emptyList()
+        val timeline = root.data?.user?.result?.timeline
+            ?: root.data?.user?.result?.timelineV2
+        val instructions = timeline?.timeline?.instructions ?: emptyList()
         val result = TweetParser.parseTimelineInstructions(instructions)
 
         return Response(

@@ -182,8 +182,17 @@ class TweetResourceImpl(
         }
         val detailResponse = getTweetDetail(detailRequest)
 
-        val replies = detailResponse.data.tweets.filter { tweet ->
-            tweet.inReplyToStatusId == request.tweetId
+        val allTweets = detailResponse.data.tweets
+        val focalTweet = allTweets.find { it.id == request.tweetId }
+        val conversationId = focalTweet?.conversationId ?: request.tweetId
+
+        val replies = allTweets.filter { tweet ->
+            val tweetId = tweet.id
+            if (tweetId == request.tweetId || tweet.isAd) return@filter false
+            val directReply = tweet.inReplyToStatusId == request.tweetId
+            val sameConversation = tweet.conversationId == conversationId &&
+                tweetId != conversationId
+            directReply || sameConversation
         }
 
         return Response(
@@ -210,7 +219,7 @@ class TweetResourceImpl(
         val conversationId = focalTweet?.conversationId ?: request.tweetId
 
         val threadTweets = TweetParser.sortTweetsChronologically(
-            allTweets.filter { it.conversationId == conversationId }
+            allTweets.filter { it.conversationId == conversationId && !it.isAd }
         )
 
         return Response(

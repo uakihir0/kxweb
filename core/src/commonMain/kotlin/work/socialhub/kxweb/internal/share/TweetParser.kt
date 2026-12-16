@@ -7,12 +7,13 @@ import work.socialhub.kxweb.internal.entity.UserResult
 import work.socialhub.kxweb.model.Article
 import work.socialhub.kxweb.model.Media
 import work.socialhub.kxweb.model.Tweet
+import work.socialhub.kxweb.model.TweetUrl
 import work.socialhub.kxweb.model.TwitterList
 import work.socialhub.kxweb.model.User
 
 object TweetParser {
 
-    fun parseTweetResult(tweetResult: TweetResult): Tweet {
+    fun parseTweetResult(tweetResult: TweetResult, isAd: Boolean = false): Tweet {
         val source = unwrapTweetResult(tweetResult)
         val legacy = source.legacy
 
@@ -28,6 +29,21 @@ object TweetParser {
                 url = entity.mediaUrlHttps,
                 width = entity.originalInfo?.width,
                 height = entity.originalInfo?.height,
+            )
+        }
+
+        val noteTweetResult = source.noteTweet?.noteTweetResults?.result
+        val noteText = noteTweetResult?.text?.takeIf { it.isNotBlank() }
+        val urlEntities = noteTweetResult?.entitySet?.urls
+            ?.takeIf { it.isNotEmpty() }
+            ?: legacy?.entities?.urls
+            ?: emptyList()
+        val urls = urlEntities.map {
+            TweetUrl(
+                url = it.url,
+                expandedUrl = it.expandedUrl,
+                displayUrl = it.displayUrl,
+                indices = it.indices,
             )
         }
 
@@ -48,7 +64,9 @@ object TweetParser {
 
         return Tweet(
             id = source.restId,
-            text = legacy?.fullText,
+            text = noteText ?: legacy?.fullText,
+            noteText = noteText,
+            isAd = isAd,
             createdAt = legacy?.createdAt,
             user = user,
             replyCount = legacy?.replyCount,
@@ -57,6 +75,7 @@ object TweetParser {
             bookmarkCount = legacy?.bookmarkCount,
             quoteCount = legacy?.quoteCount,
             media = mediaList,
+            urls = urls,
             viewCount = viewCount,
             inReplyToStatusId = legacy?.inReplyToStatusIdStr,
             conversationId = legacy?.conversationIdStr,
@@ -111,9 +130,9 @@ object TweetParser {
         val seenTweetIds = mutableSetOf<String>()
         var cursor: String? = null
 
-        fun appendTweet(tweetResult: TweetResult?) {
+        fun appendTweet(tweetResult: TweetResult?, isAd: Boolean = false) {
             if (tweetResult == null) return
-            val tweet = parseTweetResult(tweetResult)
+            val tweet = parseTweetResult(tweetResult, isAd)
             val tweetId = tweet.id ?: return
             if (seenTweetIds.add(tweetId)) {
                 tweets.add(tweet)
@@ -138,12 +157,24 @@ object TweetParser {
                 }
 
                 // Single-item entry (TimelineTimelineItem)
-                appendTweet(content.itemContent?.tweetResults?.result)
+                val itemContent = content.itemContent
+                val entryPromoted = entry.entryId?.contains("promoted", ignoreCase = true) == true
+                appendTweet(
+                    itemContent?.tweetResults?.result,
+                    isAd = itemContent?.promotedMetadata != null ||
+                        (entryPromoted && itemContent != null),
+                )
 
                 // Module entry (TimelineTimelineModule), e.g. conversation
                 // replies / related tweets in TweetDetail or grouped results.
                 content.items?.forEach { moduleItem ->
-                    appendTweet(moduleItem.item?.itemContent?.tweetResults?.result)
+                    val moduleContent = moduleItem.item?.itemContent
+                    val modulePromoted = moduleContent?.promotedMetadata != null ||
+                        moduleItem.entryId?.contains("promoted", ignoreCase = true) == true
+                    appendTweet(
+                        moduleContent?.tweetResults?.result,
+                        isAd = modulePromoted,
+                    )
                 }
             }
         }
