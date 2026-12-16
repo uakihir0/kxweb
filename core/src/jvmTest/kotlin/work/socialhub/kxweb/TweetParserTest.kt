@@ -20,9 +20,12 @@ import work.socialhub.kxweb.internal.entity.TweetViews
 import work.socialhub.kxweb.internal.entity.UserLegacy
 import work.socialhub.kxweb.internal.entity.UserResult
 import work.socialhub.kxweb.internal.entity.UserResultCore
+import work.socialhub.kxweb.internal.entity.UserRelationshipCounts
 import work.socialhub.kxweb.internal.entity.UserResults
+import work.socialhub.kxweb.internal.entity.UserTweetCounts
 import work.socialhub.kxweb.internal.entity.UserVerification
 import work.socialhub.kxweb.internal.share.TweetParser
+import work.socialhub.kxweb.model.Tweet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -386,6 +389,155 @@ class TweetParserTest {
 
         val tweet = TweetParser.parseTweetResult(tweetResult)
         assertNull(tweet.article)
+    }
+
+    @Test
+    fun testParseTimelineInstructionsFromModules() {
+        val instructions = listOf(
+            TimelineInstruction(
+                type = "TimelineAddEntries",
+                entries = listOf(
+                    TimelineEntry(
+                        entryId = "focal",
+                        content = TimelineEntryContent(
+                            itemContent = ItemContent(
+                                tweetResults = TweetResults(
+                                    result = TweetResult(
+                                        restId = "100",
+                                        legacy = TweetLegacy(
+                                            fullText = "Focal tweet",
+                                            conversationIdStr = "100",
+                                            createdAt = "Wed Dec 16 03:15:00 +0000 2026",
+                                        ),
+                                    )
+                                )
+                            )
+                        )
+                    ),
+                    TimelineEntry(
+                        entryId = "conversationthread-1",
+                        content = TimelineEntryContent(
+                            items = listOf(
+                                TimelineModuleItem(
+                                    entryId = "reply-1",
+                                    item = TimelineModuleItemInner(
+                                        itemContent = ItemContent(
+                                            tweetResults = TweetResults(
+                                                result = TweetResult(
+                                                    restId = "101",
+                                                    legacy = TweetLegacy(
+                                                        fullText = "Reply",
+                                                        inReplyToStatusIdStr = "100",
+                                                        conversationIdStr = "100",
+                                                        createdAt = "Wed Dec 16 03:16:00 +0000 2026",
+                                                    ),
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    ),
+                    TimelineEntry(
+                        entryId = "cursor-showmorethreads",
+                        content = TimelineEntryContent(
+                            cursorType = "ShowMoreThreads",
+                            value = "more_threads_cursor",
+                        )
+                    ),
+                )
+            )
+        )
+
+        val result = TweetParser.parseTimelineInstructions(instructions)
+
+        assertEquals(2, result.tweets.size)
+        assertEquals("100", result.tweets[0].id)
+        assertEquals("101", result.tweets[1].id)
+        assertEquals("100", result.tweets[1].inReplyToStatusId)
+        assertEquals("more_threads_cursor", result.cursor)
+    }
+
+    @Test
+    fun testParseTimelineInstructionsDeduplicatesTweets() {
+        val duplicate = TweetResult(
+            restId = "dup-1",
+            legacy = TweetLegacy(fullText = "Same tweet"),
+        )
+        val instructions = listOf(
+            TimelineInstruction(
+                type = "TimelineAddEntries",
+                entries = listOf(
+                    TimelineEntry(
+                        entryId = "single",
+                        content = TimelineEntryContent(
+                            itemContent = ItemContent(
+                                tweetResults = TweetResults(result = duplicate)
+                            )
+                        ),
+                    ),
+                    TimelineEntry(
+                        entryId = "module",
+                        content = TimelineEntryContent(
+                            items = listOf(
+                                TimelineModuleItem(
+                                    entryId = "module-item",
+                                    item = TimelineModuleItemInner(
+                                        itemContent = ItemContent(
+                                            tweetResults = TweetResults(result = duplicate)
+                                        )
+                                    ),
+                                )
+                            )
+                        ),
+                    ),
+                )
+            )
+        )
+
+        val result = TweetParser.parseTimelineInstructions(instructions)
+
+        assertEquals(1, result.tweets.size)
+        assertEquals("dup-1", result.tweets[0].id)
+    }
+
+    @Test
+    fun testSortTweetsChronologicallyByRealTimestamp() {
+        // Lexicographic order of the raw strings would put "Fri" before "Mon",
+        // so this verifies actual chronological ordering.
+        val tweets = listOf(
+            Tweet(id = "later", createdAt = "Fri Dec 18 03:15:00 +0000 2026"),
+            Tweet(id = "earlier", createdAt = "Mon Dec 14 03:15:00 +0000 2026"),
+            Tweet(id = "middle", createdAt = "Wed Dec 16 03:15:00 +0000 2026"),
+            Tweet(id = "unknown", createdAt = null),
+        )
+
+        val sorted = TweetParser.sortTweetsChronologically(tweets)
+
+        assertEquals(listOf("earlier", "middle", "later", "unknown"), sorted.map { it.id })
+    }
+
+    @Test
+    fun testParseUserResultWithNewCounts() {
+        val user = TweetParser.parseUserResult(
+            UserResult(
+                restId = "42",
+                core = UserResultCore(name = "New User", screenName = "newuser"),
+                relationshipCounts = UserRelationshipCounts(
+                    followers = 1234,
+                    following = 56,
+                ),
+                tweetCounts = UserTweetCounts(tweets = 789),
+                verification = UserVerification(verified = false),
+                isBlueVerified = true,
+            )
+        )
+
+        assertEquals(1234, user.followersCount)
+        assertEquals(56, user.followingCount)
+        assertEquals(789, user.statusesCount)
+        assertEquals(true, user.verified)
     }
 
     @Test

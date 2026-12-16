@@ -111,6 +111,14 @@ class SearchResourceImpl(
         request: SearchSearchRequest
     ): Response<SearchSearchResponse> = toBlocking { searchTweets(request) }
 
+    override suspend fun searchTopics(
+        request: SearchSearchRequest
+    ): Response<SearchSearchResponse> = searchTweets(request)
+
+    override fun searchTopicsBlocking(
+        request: SearchSearchRequest
+    ): Response<SearchSearchResponse> = toBlocking { searchTopics(request) }
+
     override suspend fun searchUsers(
         request: SearchUsersRequest
     ): Response<SearchUsersResponse> {

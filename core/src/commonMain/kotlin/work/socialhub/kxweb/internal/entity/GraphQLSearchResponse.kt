@@ -187,6 +187,21 @@ data class UserResult(
     val profileBio: UserProfileBio? = null,
     @SerialName("is_blue_verified")
     val isBlueVerified: Boolean? = null,
+    @SerialName("relationship_counts")
+    val relationshipCounts: UserRelationshipCounts? = null,
+    @SerialName("tweet_counts")
+    val tweetCounts: UserTweetCounts? = null,
+)
+
+@Serializable
+data class UserRelationshipCounts(
+    val followers: Int? = null,
+    val following: Int? = null,
+)
+
+@Serializable
+data class UserTweetCounts(
+    val tweets: Int? = null,
 )
 
 @Serializable

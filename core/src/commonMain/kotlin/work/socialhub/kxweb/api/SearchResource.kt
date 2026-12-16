@@ -24,6 +24,20 @@ interface SearchResource {
     ): Response<SearchSearchResponse>
 
     /**
+     * Search tweets about a topic.
+     * Uses the same SearchTimeline endpoint as [searchTweets]; callers can
+     * choose Top/Latest/etc. via [SearchSearchRequest.searchType].
+     */
+    suspend fun searchTopics(
+        request: SearchSearchRequest
+    ): Response<SearchSearchResponse>
+
+    @JsExport.Ignore
+    fun searchTopicsBlocking(
+        request: SearchSearchRequest
+    ): Response<SearchSearchResponse>
+
+    /**
      * Search for users matching the given query.
      * Uses X (Twitter) GraphQL SearchTimeline endpoint with the "People" product.
      *

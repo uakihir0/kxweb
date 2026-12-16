@@ -23,6 +23,7 @@ class XWebCli : BaseCliCommand(
 fun buildCli(): CliktCommand {
     val search = SearchGroup().subcommands(
         SearchTweetsCommand(),
+        SearchTopicsCommand(),
         SearchUsersCommand(),
     )
     val tweet = TweetGroup().subcommands(

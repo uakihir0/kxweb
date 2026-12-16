@@ -70,7 +70,7 @@ Maven の設定例は以下の通りです。
 - **タイムライン操作**: ホームタイムライン、ユーザーのツイート、リストタイムライン、いいね、ブックマーク
 - **ツイート操作**: 単一ツイート・会話スレッド・返信の取得、ツイートの作成と削除
 - **エンゲージメント**: いいね／いいね解除、リツイート／リツイート解除
-- **検索**: ツイート検索およびユーザー検索 (`SearchTimeline`)
+- **検索**: ツイート検索、話題の検索、ユーザー検索 (`SearchTimeline`)
 - **ユーザー操作**: プロフィール、フォロー／フォロワー、アカウント情報
 - **トレンド**: 地域別のトレンド (`getTrendLocations`/`getTrends`)
 - **記事**: ツイートに埋め込まれた X の記事 (Article) の読み取り
@@ -135,8 +135,11 @@ xweb status
 xweb account
 
 xweb search tweets "Kotlin Multiplatform" --count 5 --type latest
+xweb search topics "Claude リリース" --count 5
 xweb search users "JetBrains"
 xweb tweet get 1234567890123456789
+xweb tweet detail 1234567890123456789
+xweb tweet replies 1234567890123456789
 xweb tweet thread 1234567890123456789
 xweb home timeline --count 10
 xweb user get uakihir0
@@ -156,6 +159,9 @@ xweb login --auth-token ... --csrf-token ...
 ```
 
 コマンドの一覧は `xweb --help`、各コマンドの詳細は `xweb <group> <command> --help` で確認できます。
+`xweb search topics <query>` は話題に関するツイートを検索し、既定では Top の結果を返します
+（`--type latest|top|media|photos|videos` を指定可能）。`xweb tweet replies` と
+`xweb tweet thread` は `TweetDetail` が返す会話モジュール（返信・スレッド）を解析します。
 
 ### 重要な注意事項
 
