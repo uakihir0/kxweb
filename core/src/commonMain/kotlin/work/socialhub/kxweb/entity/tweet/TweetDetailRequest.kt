@@ -6,4 +6,5 @@ import kotlin.js.JsExport
 class TweetDetailRequest {
     var tweetId: String? = null
     var cursor: String? = null
+    var referrer: String? = null
 }

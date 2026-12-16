@@ -23,7 +23,7 @@ import work.socialhub.kxweb.entity.tweet.TweetDetailRequest
 import work.socialhub.kxweb.entity.tweet.TweetDetailResponse
 import work.socialhub.kxweb.model.Tweet
 
-class SearchGroup : BaseCliCommand("search", "Search tweets and users") {
+class SearchGroup : BaseCliCommand("search", "Search tweets, users, and topics") {
     override fun run() = Unit
 }
 
@@ -48,6 +48,31 @@ class SearchTweetsCommand : PagedApiCommand(
             it.cursor = cursor
         }
         val response = xweb.search().searchTweetsBlocking(request)
+        emit(response, SearchSearchResponse.serializer())
+    }
+}
+
+class SearchTopicsCommand : PagedApiCommand(
+    name = "topics",
+    summary = "Search tweets about a topic (Top results by default)",
+) {
+    private val query by argument("query", help = "Topic or search query")
+
+    private val type by option(
+        "--type",
+        metavar = "TYPE",
+        help = "Search type: top, latest, media, photos, videos (default: top). Use `search users` for people.",
+    ).choice("top", "latest", "media", "photos", "videos", ignoreCase = true)
+        .default("top")
+
+    override fun run() = runApi { xweb ->
+        val request = SearchSearchRequest().also {
+            it.query = query
+            it.count = count
+            it.searchType = SearchType.valueOf(type.uppercase())
+            it.cursor = cursor
+        }
+        val response = xweb.search().searchTopicsBlocking(request)
         emit(response, SearchSearchResponse.serializer())
     }
 }

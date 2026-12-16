@@ -86,9 +86,9 @@ object TweetParser {
             description = userResult.profileBio?.description ?: userLegacy?.description,
             profileImageUrl = userResult.avatar?.imageUrl ?: userLegacy?.profileImageUrlHttps,
             profileBannerUrl = userLegacy?.profileBannerUrl,
-            followersCount = userLegacy?.followersCount,
-            followingCount = userLegacy?.friendsCount,
-            statusesCount = userLegacy?.statusesCount,
+            followersCount = userResult.relationshipCounts?.followers ?: userLegacy?.followersCount,
+            followingCount = userResult.relationshipCounts?.following ?: userLegacy?.friendsCount,
+            statusesCount = userResult.tweetCounts?.tweets ?: userLegacy?.statusesCount,
             listedCount = userLegacy?.listedCount,
             verified = listOfNotNull(
                 userResult.verification?.verified,
@@ -108,7 +108,17 @@ object TweetParser {
 
     fun parseTimelineInstructions(instructions: List<TimelineInstruction>): TimelineParseResult {
         val tweets = mutableListOf<Tweet>()
+        val seenTweetIds = mutableSetOf<String>()
         var cursor: String? = null
+
+        fun appendTweet(tweetResult: TweetResult?) {
+            if (tweetResult == null) return
+            val tweet = parseTweetResult(tweetResult)
+            val tweetId = tweet.id ?: return
+            if (seenTweetIds.add(tweetId)) {
+                tweets.add(tweet)
+            }
+        }
 
         for (instruction in instructions) {
             val entries = instruction.entries ?: continue
@@ -116,24 +126,81 @@ object TweetParser {
             for (entry in entries) {
                 val content = entry.content ?: continue
 
-                if (content.cursorType == "Bottom") {
-                    cursor = content.value
+                val cursorType = content.cursorType
+                if (cursorType != null) {
+                    if (
+                        cursorType.equals("Bottom", ignoreCase = true) ||
+                        cursorType.equals("ShowMoreThreads", ignoreCase = true)
+                    ) {
+                        content.value?.takeIf { it.isNotBlank() }?.let { cursor = it }
+                    }
                     continue
                 }
 
-                val tweetResult = content.itemContent
-                    ?.tweetResults
-                    ?.result
-                    ?: continue
+                // Single-item entry (TimelineTimelineItem)
+                appendTweet(content.itemContent?.tweetResults?.result)
 
-                val tweet = parseTweetResult(tweetResult)
-                if (tweet.id != null) {
-                    tweets.add(tweet)
+                // Module entry (TimelineTimelineModule), e.g. conversation
+                // replies / related tweets in TweetDetail or grouped results.
+                content.items?.forEach { moduleItem ->
+                    appendTweet(moduleItem.item?.itemContent?.tweetResults?.result)
                 }
             }
         }
 
         return TimelineParseResult(tweets, cursor)
+    }
+
+    /**
+     * Sort tweets chronologically using X's created_at format
+     * (e.g. "Wed Dec 16 03:15:00 +0000 2026"). Entries without a parseable
+     * timestamp keep their original relative order at the end.
+     */
+    fun sortTweetsChronologically(tweets: List<Tweet>): List<Tweet> {
+        return tweets.withIndex()
+            .sortedWith(
+                compareBy(
+                    { parseTwitterTimestamp(it.value.createdAt) ?: Long.MAX_VALUE },
+                    { it.index },
+                )
+            )
+            .map { it.value }
+    }
+
+    private val twitterDateRegex = Regex(
+        """^[A-Za-z]{3} ([A-Za-z]{3}) +(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2}) (\d{4})$"""
+    )
+
+    private val twitterMonths = mapOf(
+        "Jan" to 1, "Feb" to 2, "Mar" to 3, "Apr" to 4,
+        "May" to 5, "Jun" to 6, "Jul" to 7, "Aug" to 8,
+        "Sep" to 9, "Oct" to 10, "Nov" to 11, "Dec" to 12,
+    )
+
+    internal fun parseTwitterTimestamp(value: String?): Long? {
+        val match = twitterDateRegex.matchEntire(value?.trim() ?: return null) ?: return null
+        val month = twitterMonths[match.groupValues[1]] ?: return null
+        val day = match.groupValues[2].toIntOrNull() ?: return null
+        val hour = match.groupValues[3].toIntOrNull() ?: return null
+        val minute = match.groupValues[4].toIntOrNull() ?: return null
+        val second = match.groupValues[5].toIntOrNull() ?: return null
+        val offsetSign = if (match.groupValues[6] == "-") -1 else 1
+        val offsetHour = match.groupValues[7].toIntOrNull() ?: return null
+        val offsetMinute = match.groupValues[8].toIntOrNull() ?: return null
+        val year = match.groupValues[9].toIntOrNull() ?: return null
+
+        val days = daysFromCivil(year, month, day)
+        val offsetSeconds = offsetSign * (offsetHour * 3600 + offsetMinute * 60)
+        return days * 86400L + hour * 3600L + minute * 60L + second - offsetSeconds
+    }
+
+    private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
+        val adjustedYear = if (month <= 2) year - 1 else year
+        val era = (if (adjustedYear >= 0) adjustedYear else adjustedYear - 399) / 400
+        val yearOfEra = adjustedYear - era * 400
+        val dayOfYear = (153 * (month + if (month > 2) -3 else 9) + 2) / 5 + day - 1
+        val dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146097L + dayOfEra - 719468L
     }
 
     data class UserTimelineParseResult(

@@ -71,7 +71,7 @@ Here is a sample Maven configuration:
 - **Timeline Operations**: Home timeline, user tweets, list timelines, likes, and bookmarks
 - **Tweet Operations**: Fetch single tweets, conversation threads, and replies; create and delete tweets
 - **Engagement**: Like/unlike and retweet/unretweet
-- **Search**: Tweet search and user search (`SearchTimeline`)
+- **Search**: Tweet search, topic search, and user search (`SearchTimeline`)
 - **User Operations**: Profiles, followers/following, and account info
 - **Trends**: Location-based trending topics (`getTrendLocations`/`getTrends`)
 - **Articles**: Read embedded X Article content on tweets
@@ -137,8 +137,11 @@ xweb status
 xweb account
 
 xweb search tweets "Kotlin Multiplatform" --count 5 --type latest
+xweb search topics "Claude リリース" --count 5
 xweb search users "JetBrains"
 xweb tweet get 1234567890123456789
+xweb tweet detail 1234567890123456789
+xweb tweet replies 1234567890123456789
 xweb tweet thread 1234567890123456789
 xweb home timeline --count 10
 xweb user get uakihir0
@@ -158,6 +161,9 @@ xweb login --auth-token ... --csrf-token ...
 ```
 
 Run `xweb --help` or `xweb <group> <command> --help` for the full command list.
+`xweb search topics <query>` searches tweets about a topic and defaults to Top
+results (`--type latest|top|media|photos|videos` is available). `xweb tweet replies`
+and `xweb tweet thread` parse the conversation modules returned by `TweetDetail`.
 
 ### Important Notes
 

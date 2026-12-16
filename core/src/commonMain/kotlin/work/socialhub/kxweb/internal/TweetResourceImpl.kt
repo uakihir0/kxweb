@@ -3,6 +3,7 @@ package work.socialhub.kxweb.internal
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import work.socialhub.kxweb.XWebConfig
+import work.socialhub.kxweb.XWebRequestContext
 import work.socialhub.kxweb.api.TweetResource
 import work.socialhub.kxweb.domain.QueryId
 import work.socialhub.kxweb.entity.share.Response
@@ -21,9 +22,11 @@ import work.socialhub.kxweb.internal.share.InternalUtility.graphqlUrlPublic
 import work.socialhub.kxweb.internal.share.InternalUtility.httpRequest
 import work.socialhub.kxweb.internal.share.InternalUtility.setTimeouts
 import work.socialhub.kxweb.internal.share.InternalUtility.tweetDetailFeatures
+import work.socialhub.kxweb.internal.share.InternalUtility.tweetDetailFieldToggles
 import work.socialhub.kxweb.internal.share.InternalUtility.tweetFeatures
 import work.socialhub.kxweb.internal.share.InternalUtility.tweetFieldToggles
 import work.socialhub.kxweb.internal.share.InternalUtility.withAuthHeaders
+import work.socialhub.kxweb.internal.share.InternalUtility.withQueryIdRetry
 import work.socialhub.kxweb.internal.share.InternalUtility.trackResponse
 import work.socialhub.kxweb.internal.share.InternalUtility.withBearerHeaders
 import work.socialhub.kxweb.internal.share.TweetParser
@@ -86,37 +89,70 @@ class TweetResourceImpl(
     override suspend fun getTweetDetail(
         request: TweetDetailRequest
     ): Response<TweetDetailResponse> {
-        val url = graphqlUrl(config, QueryId.TWEET_DETAIL, "TweetDetail")
+        val context = config.resolveRequestContext("TweetDetail")
+        return withQueryIdRetry(
+            operationName = "TweetDetail",
+            queryId = QueryId.TWEET_DETAIL,
+            config = context.config,
+        ) { resolvedQueryId ->
+            getTweetDetail(request, resolvedQueryId, context)
+        }
+    }
+
+    private suspend fun getTweetDetail(
+        request: TweetDetailRequest,
+        queryId: String,
+        context: XWebRequestContext,
+    ): Response<TweetDetailResponse> {
+        val requestConfig = context.config
+        val url = graphqlUrl(requestConfig, queryId, "TweetDetail")
 
         val variables = buildJsonObject {
             request.tweetId?.let { put("focalTweetId", it) }
+            put("referrer", request.referrer ?: "tweet")
             put("with_rux_injections", false)
+            put("rankingMode", "Relevance")
             put("includePromotedContent", true)
             put("withCommunity", true)
             put("withQuickPromoteEligibilityTweetFields", true)
             put("withBirdwatchNotes", true)
             put("withVoice", true)
-            put("withV2Timeline", true)
             request.cursor?.let { put("cursor", it) }
         }
 
         val features = buildJsonObject {
             tweetDetailFeatures().forEach { (k, v) -> put(k, v) }
         }
+        val fieldToggles = buildJsonObject {
+            tweetDetailFieldToggles().forEach { (k, v) -> put(k, v) }
+        }
 
         val variablesStr = variables.toString()
         val featuresStr = features.toString()
-        val queryParams = mapOf("variables" to variablesStr, "features" to featuresStr)
+        val fieldTogglesStr = fieldToggles.toString()
+        val queryParams = mapOf(
+            "variables" to variablesStr,
+            "features" to featuresStr,
+            "fieldToggles" to fieldTogglesStr,
+        )
 
-        val httpRequest = httpRequest(config)
+        val httpRequest = httpRequest(requestConfig)
             .url(url)
-            .setTimeouts(config)
+            .setTimeouts(requestConfig)
             .query("variables", variablesStr)
             .query("features", featuresStr)
-            .withAuthHeaders(config, "GET", url, queryParams)
+            .query("fieldToggles", fieldTogglesStr)
+            .withAuthHeaders(
+                requestConfig,
+                "GET",
+                url,
+                queryParams,
+                endpoint = "TweetDetail",
+                requireClientTransaction = true,
+            )
 
         val response = httpRequest.get()
-        trackResponse(config, "TweetDetail", response)
+        trackResponse(context, "TweetDetail", response)
         val body = response.stringBody
 
         if (response.status !in 200..299) {
@@ -173,9 +209,9 @@ class TweetResourceImpl(
         val focalTweet = allTweets.find { it.id == request.tweetId }
         val conversationId = focalTweet?.conversationId ?: request.tweetId
 
-        val threadTweets = allTweets
-            .filter { it.conversationId == conversationId }
-            .sortedBy { it.createdAt }
+        val threadTweets = TweetParser.sortTweetsChronologically(
+            allTweets.filter { it.conversationId == conversationId }
+        )
 
         return Response(
             GetThreadResponse(tweets = threadTweets, cursor = detailResponse.data.cursor),
